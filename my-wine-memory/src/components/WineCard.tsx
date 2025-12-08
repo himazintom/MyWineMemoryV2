@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import type { WineRecord, WineMaster, TastingRecord, PublicWineRecord } from '../types';
+import { formatDate, getRatingColor } from '../utils/wineUtils';
 
 // WineCard accepts only types that have wine information (not pure TastingRecord)
 type WineData = WineRecord | WineMaster | PublicWineRecord;
@@ -64,25 +65,6 @@ const WineCard: React.FC<WineCardProps> = ({
   onTogglePrivacy,
   onAddTasting
 }) => {
-  const formatDate = (date: Date | string) => {
-    const d = typeof date === 'string' ? new Date(date) : date;
-    return d.toLocaleDateString('ja-JP', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  };
-
-  const getRatingColor = (rating: number) => {
-    const successColor = getComputedStyle(document.documentElement).getPropertyValue('--success-text') || '#28a745';
-    const warningColor = getComputedStyle(document.documentElement).getPropertyValue('--warning-text') || '#ffc107';
-    const mutedColor = getComputedStyle(document.documentElement).getPropertyValue('--text-muted') || '#6c757d';
-
-    if (rating >= 8) return successColor;
-    if (rating >= 6) return warningColor;
-    return mutedColor;
-  };
-
   const hasRating = 'overallRating' in wine;
   const hasTastingDate = 'tastingDate' in wine;
   const hasRecordMode = 'recordMode' in wine;

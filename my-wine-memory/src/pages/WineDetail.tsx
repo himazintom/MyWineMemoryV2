@@ -9,6 +9,7 @@ import ErrorMessage from '../components/ErrorMessage';
 import TastingAnalysisCharts from '../components/TastingAnalysisCharts';
 import WineCard from '../components/WineCard';
 import { useAsyncOperation } from '../hooks/useAsyncOperation';
+import { formatDate, getRatingColor } from '../utils/wineUtils';
 
 const WineDetail: React.FC = () => {
   const navigate = useNavigate();
@@ -90,24 +91,6 @@ const WineDetail: React.FC = () => {
       console.error('Failed to toggle privacy:', error);
       alert('公開設定の変更に失敗しました');
     }
-  };
-
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString('ja-JP', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
-  };
-
-  const getRatingColor = (rating: number) => {
-    const successColor = getComputedStyle(document.documentElement).getPropertyValue('--success-text') || '#28a745';
-    const warningColor = getComputedStyle(document.documentElement).getPropertyValue('--warning-text') || '#ffc107';
-    const mutedColor = getComputedStyle(document.documentElement).getPropertyValue('--text-muted') || '#6c757d';
-    
-    if (rating >= 8) return successColor;
-    if (rating >= 6) return warningColor;
-    return mutedColor;
   };
 
   const calculateAverageRating = () => {
@@ -322,7 +305,7 @@ const WineDetail: React.FC = () => {
                   </div>
                   <div className="stat-card">
                     <div className="stat-value">
-                      {formatDate(new Date(Math.max(...tastingRecords.map(r => new Date(r.tastingDate).getTime()))))}
+                      {formatDate(new Date(Math.max(...tastingRecords.map(r => new Date(r.tastingDate).getTime()))), 'long')}
                     </div>
                     <div className="stat-label">最新記録</div>
                   </div>
@@ -338,7 +321,7 @@ const WineDetail: React.FC = () => {
                   {tastingRecords.slice(0, 3).map((record) => (
                     <div key={record.id} className="recent-record-item">
                       <div className="recent-record-date">
-                        {formatDate(new Date(record.tastingDate))}
+                        {formatDate(new Date(record.tastingDate), 'long')}
                       </div>
                       <div 
                         className="recent-record-rating"
@@ -471,7 +454,7 @@ const WineDetail: React.FC = () => {
                       >
                         {getDetailedRecords().map((record) => (
                           <option key={record.id} value={record.id}>
-                            {formatDate(new Date(record.tastingDate))} - 評価: {record.overallRating.toFixed(1)}/10
+                            {formatDate(new Date(record.tastingDate), 'long')} - 評価: {record.overallRating.toFixed(1)}/10
                           </option>
                         ))}
                       </select>
