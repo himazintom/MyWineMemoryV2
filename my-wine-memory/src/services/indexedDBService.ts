@@ -4,6 +4,7 @@
  */
 
 import type { TastingRecord, WineMaster } from '../types';
+import type { SyncQueueData } from '../types/browser';
 
 const DB_NAME = 'MyWineMemoryDB';
 const DB_VERSION = 1;
@@ -28,7 +29,7 @@ export interface SyncQueueItem {
   id: string;
   operation: 'CREATE' | 'UPDATE' | 'DELETE';
   collection: 'tasting_records' | 'wines_master';
-  data: any;
+  data: SyncQueueData;
   timestamp: number;
 }
 

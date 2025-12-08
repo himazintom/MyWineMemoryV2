@@ -73,11 +73,11 @@ class Logger {
 
       // Always send errors to tracking service
       if (error instanceof Error) {
-        errorTrackingService.captureException(error, meta as any);
+        errorTrackingService.captureException(error, meta);
       } else {
         // Create Error object for non-Error errors
         const err = new Error(message);
-        errorTrackingService.captureException(err, meta as any);
+        errorTrackingService.captureException(err, meta);
       }
     }
   }

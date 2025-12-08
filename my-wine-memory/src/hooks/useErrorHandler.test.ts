@@ -90,11 +90,10 @@ describe('useErrorHandler', () => {
 
   it('should handle Firebase authentication errors', () => {
     const { result } = renderHook(() => useErrorHandler());
-    
-    const firebaseError = {
-      code: 'auth/user-not-found',
-      message: 'User not found'
-    };
+
+    const firebaseError = Object.assign(new Error('User not found'), {
+      code: 'auth/user-not-found'
+    });
 
     act(() => {
       result.current.handleFirebaseError(firebaseError, 'login');
@@ -107,11 +106,10 @@ describe('useErrorHandler', () => {
 
   it('should handle Firebase network errors', () => {
     const { result } = renderHook(() => useErrorHandler());
-    
-    const firebaseError = {
-      code: 'auth/network-request-failed',
-      message: 'Network request failed'
-    };
+
+    const firebaseError = Object.assign(new Error('Network request failed'), {
+      code: 'auth/network-request-failed'
+    });
 
     act(() => {
       result.current.handleFirebaseError(firebaseError);
@@ -196,12 +194,11 @@ describe('useErrorHandler', () => {
 
   it('should handle smart error detection', () => {
     const { result } = renderHook(() => useErrorHandler());
-    
+
     // Test Firebase error detection
-    const firebaseError = {
-      code: 'firestore/permission-denied',
-      message: 'Permission denied'
-    };
+    const firebaseError = Object.assign(new Error('Permission denied'), {
+      code: 'firestore/permission-denied'
+    });
 
     act(() => {
       result.current.handleError(firebaseError, 'data access');

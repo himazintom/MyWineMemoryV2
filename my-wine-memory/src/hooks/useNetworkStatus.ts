@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import type { NavigatorWithConnection, NetworkInformation } from '../types/browser';
 
 export interface NetworkStatus {
   isOnline: boolean;
@@ -21,16 +22,17 @@ export const useNetworkStatus = () => {
 
   // Check connection type and speed
   const updateConnectionInfo = useCallback(() => {
-    const connection = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+    const nav = navigator as NavigatorWithConnection;
+    const connection: NetworkInformation | undefined = nav.connection || nav.mozConnection || nav.webkitConnection;
     
     if (connection) {
       const connectionType = connection.type === 'wifi' ? 'wifi' : 
                            connection.type === 'cellular' ? 'cellular' : 'unknown';
       
       // Consider connection slow if effective type is 'slow-2g' or '2g'
-      const isSlowConnection = connection.effectiveType === 'slow-2g' || 
+      const isSlowConnection = connection.effectiveType === 'slow-2g' ||
                               connection.effectiveType === '2g' ||
-                              connection.downlink < 1.5; // Less than 1.5 Mbps
+                              (connection.downlink !== undefined && connection.downlink < 1.5); // Less than 1.5 Mbps
 
       setStatus(prev => ({
         ...prev,
@@ -75,7 +77,8 @@ export const useNetworkStatus = () => {
     window.addEventListener('offline', handleOffline);
 
     // Listen for connection changes (mobile networks)
-    const connection = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+    const nav = navigator as NavigatorWithConnection;
+    const connection: NetworkInformation | undefined = nav.connection || nav.mozConnection || nav.webkitConnection;
     if (connection) {
       connection.addEventListener('change', handleConnectionChange);
     }
