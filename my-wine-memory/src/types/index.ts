@@ -247,20 +247,6 @@ export interface DailyGoal {
   xpEarned: number;
 }
 
-// Public sharing interface
-export interface PublicWineRecord {
-  id: string;
-  wineName: string;
-  producer: string;
-  country: string;
-  region: string;
-  vintage?: number;
-  overallRating: number;
-  tastingDate: Date | string;
-  recordMode: 'quick' | 'detailed';
-  notes?: string;
-  images?: string[];
-}
 
 // Statistics
 export interface UserStats {

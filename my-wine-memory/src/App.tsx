@@ -73,8 +73,12 @@ function App() {
           <Router>
             <ScrollToTop />
             <div className="app">
+              {/* Skip to main content link for accessibility */}
+              <a href="#main-content" className="skip-to-content">
+                メインコンテンツへスキップ
+              </a>
               {/* <OfflineIndicator /> */}
-              <main className="main-content">
+              <main id="main-content" className="main-content" role="main">
                 <ErrorBoundary>
                   <Suspense fallback={
                     <div style={{

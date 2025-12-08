@@ -16,6 +16,14 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from './firebase';
 import type { TastingRecord } from '../types';
 import { gamificationService } from './gamificationService';
+import { toDate, toTimestamp } from '../utils/firestoreHelpers';
+import {
+  MAX_IMAGE_FILE_SIZE,
+  IMAGE_OPTIMIZATION,
+  FIREBASE_STORAGE_BUCKET,
+  RETRY_CONFIG,
+  PAGE_SIZE,
+} from '../constants';
 
 class TastingRecordService {
   private readonly collection = 'tasting_records';
@@ -33,13 +41,16 @@ class TastingRecordService {
 
       const querySnapshot = await getDocs(q);
 
-      return querySnapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-        tastingDate: doc.data().tastingDate?.toDate() || new Date(),
-        createdAt: doc.data().createdAt?.toDate() || new Date(),
-        updatedAt: doc.data().updatedAt?.toDate() || new Date()
-      } as TastingRecord));
+      return querySnapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          tastingDate: toDate(data.tastingDate),
+          createdAt: toDate(data.createdAt),
+          updatedAt: toDate(data.updatedAt),
+        } as TastingRecord;
+      });
     } catch (error) {
       console.error('Error getting tasting records for wine by ID:', error);
       throw new Error('ワインのテイスティング記録取得に失敗しました');
@@ -106,12 +117,13 @@ class TastingRecordService {
       const docSnap = await getDoc(docRef);
 
       if (docSnap.exists()) {
+        const data = docSnap.data();
         return {
           id: docSnap.id,
-          ...docSnap.data(),
-          tastingDate: docSnap.data().tastingDate?.toDate() || new Date(),
-          createdAt: docSnap.data().createdAt?.toDate() || new Date(),
-          updatedAt: docSnap.data().updatedAt?.toDate() || new Date()
+          ...data,
+          tastingDate: toDate(data.tastingDate),
+          createdAt: toDate(data.createdAt),
+          updatedAt: toDate(data.updatedAt),
         } as TastingRecord;
       }
 
@@ -148,13 +160,16 @@ class TastingRecordService {
 
       const querySnapshot = await getDocs(q);
       
-      const records = querySnapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-        tastingDate: doc.data().tastingDate?.toDate() || new Date(),
-        createdAt: doc.data().createdAt?.toDate() || new Date(),
-        updatedAt: doc.data().updatedAt?.toDate() || new Date()
-      } as TastingRecord));
+      const records = querySnapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          tastingDate: toDate(data.tastingDate),
+          createdAt: toDate(data.createdAt),
+          updatedAt: toDate(data.updatedAt),
+        } as TastingRecord;
+      });
       
       // Filter out records with invalid wineId (data integrity check)
       const validRecords = records.filter(record => {
@@ -216,7 +231,11 @@ class TastingRecordService {
   }
 
   // Helper function to retry operations
-  private async retry<T>(operation: () => Promise<T>, maxRetries: number = 3, delay: number = 1000): Promise<T> {
+  private async retry<T>(
+    operation: () => Promise<T>,
+    maxRetries: number = RETRY_CONFIG.MAX_RETRIES,
+    delay: number = RETRY_CONFIG.INITIAL_DELAY
+  ): Promise<T> {
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         return await operation();
@@ -224,17 +243,21 @@ class TastingRecordService {
         if (attempt === maxRetries) {
           throw error;
         }
-        
+
         console.warn(`Upload attempt ${attempt} failed, retrying in ${delay}ms...`, error);
         await new Promise(resolve => setTimeout(resolve, delay));
-        delay *= 2; // Exponential backoff
+        delay *= RETRY_CONFIG.BACKOFF_MULTIPLIER; // Exponential backoff
       }
     }
     throw new Error('Max retries exceeded');
   }
 
   // Optimize image to WebP format
-  private async optimizeImage(imageFile: File, maxWidth: number = 1920, quality: number = 0.8): Promise<File> {
+  private async optimizeImage(
+    imageFile: File,
+    maxWidth: number = IMAGE_OPTIMIZATION.maxWidth,
+    quality: number = IMAGE_OPTIMIZATION.quality
+  ): Promise<File> {
     return new Promise((resolve, reject) => {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -310,7 +333,7 @@ class TastingRecordService {
       const downloadURL = await getDownloadURL(snapshot.ref);
       
       // Use alternative URL format to avoid CORS issues
-      const bucketName = 'mywinememory-4bdf9.firebasestorage.app';
+      const bucketName = FIREBASE_STORAGE_BUCKET;
       const encodedPath = encodeURIComponent(fileName);
       const alternativeURL = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedPath}?alt=media`;
       
@@ -407,13 +430,16 @@ class TastingRecordService {
       q = query(q, limitQuery(limit));
 
       const querySnapshot = await getDocs(q);
-      const tastingRecords = querySnapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-        tastingDate: doc.data().tastingDate?.toDate() || new Date(),
-        createdAt: doc.data().createdAt?.toDate() || new Date(),
-        updatedAt: doc.data().updatedAt?.toDate() || new Date()
-      } as TastingRecord));
+      const tastingRecords = querySnapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          tastingDate: toDate(data.tastingDate),
+          createdAt: toDate(data.createdAt),
+          updatedAt: toDate(data.updatedAt),
+        } as TastingRecord;
+      });
 
       // Filter by date range (client-side due to Firestore limitations with multiple inequalities)
       const filteredRecords = tastingRecords.filter(record => {
