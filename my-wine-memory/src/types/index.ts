@@ -1,3 +1,6 @@
+// Wine type definition
+export type WineType = 'red' | 'white' | 'rose' | 'sparkling' | 'dessert' | 'fortified';
+
 // User types
 export interface User {
   id: string;
