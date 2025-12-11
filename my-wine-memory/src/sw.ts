@@ -1,6 +1,36 @@
 /// <reference lib="webworker" />
 declare const self: ServiceWorkerGlobalScope & typeof globalThis;
 
+// Type definitions for Service Worker events
+interface SyncEvent extends ExtendableEvent {
+  readonly tag: string;
+}
+
+interface PeriodicSyncEvent extends ExtendableEvent {
+  readonly tag: string;
+}
+
+interface NotificationClickEvent extends ExtendableEvent {
+  readonly notification: Notification;
+  readonly action: string;
+}
+
+interface ScheduledNotificationData {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  url?: string;
+  scheduledTime: Date | string;
+}
+
+interface NotificationPayloadData {
+  type?: string;
+  url?: string;
+  wineUrl?: string;
+  [key: string]: unknown;
+}
+
 // Workbox imports
 import { clientsClaim } from 'workbox-core';
 import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
@@ -53,8 +83,7 @@ self.addEventListener('activate', (event) => {
 });
 
 // Precache manifest (injected by VitePWA)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-precacheAndRoute(self.__WB_MANIFEST as any);
+precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
 // SPA navigation fallback with denylist similar to previous config
@@ -117,11 +146,12 @@ try {
 
     onBackgroundMessage(messaging, (payload) => {
       const title = payload.notification?.title || 'MyWineMemory';
+      const payloadData = payload.data as NotificationPayloadData | undefined;
       const options: NotificationOptions = {
         body: payload.notification?.body || 'ワインの記録をお忘れなく！',
         icon: '/android/mipmap-xxhdpi/ic_launcher.png',
         badge: '/android/mipmap-mdpi/ic_launcher.png',
-        tag: (payload.data && (payload.data as any).type) || 'general',
+        tag: payloadData?.type || 'general',
         data: payload.data,
         requireInteraction: false,
         silent: false
@@ -137,9 +167,10 @@ try {
 // Notification click handling (from previous custom SW)
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close();
-  if ((event as any).action === 'dismiss') return;
+  const clickEvent = event as unknown as NotificationClickEvent;
+  if (clickEvent.action === 'dismiss') return;
 
-  const data: any = event.notification.data;
+  const data = event.notification.data as NotificationPayloadData | undefined;
   let url = '/';
   if (data?.type === 'streak_reminder') url = '/select-wine';
   else if (data?.type === 'quiz_reminder') url = '/quiz';
@@ -190,7 +221,7 @@ class NotificationScheduler {
     return this.dbPromise;
   }
 
-  async scheduleNotification(notification: any) {
+  async scheduleNotification(notification: ScheduledNotificationData) {
     const db = await this.openDB();
     const tx = db.transaction(['notifications'], 'readwrite');
     tx.objectStore('notifications').put(notification);
@@ -223,7 +254,7 @@ class NotificationScheduler {
     });
   }
 
-  async saveSettings(settings: any) {
+  async saveSettings(settings: Record<string, unknown>) {
     const db = await this.openDB();
     const tx = db.transaction(['settings'], 'readwrite');
     tx.objectStore('settings').put({ id: 'notification-settings', ...settings });
@@ -232,39 +263,60 @@ class NotificationScheduler {
 
 const scheduler = new NotificationScheduler();
 
+interface ServiceWorkerMessage {
+  type: string;
+  notification?: ScheduledNotificationData;
+  settings?: Record<string, unknown>;
+}
+
 self.addEventListener('message', (event: ExtendableMessageEvent) => {
-  const data: any = event.data;
-  if (data?.type === 'SCHEDULE_NOTIFICATION') {
+  const data = event.data as ServiceWorkerMessage | undefined;
+  if (data?.type === 'SCHEDULE_NOTIFICATION' && data.notification) {
     event.waitUntil(scheduler.scheduleNotification(data.notification));
   }
-  if (data?.type === 'ENABLE_NOTIFICATIONS') {
+  if (data?.type === 'ENABLE_NOTIFICATIONS' && data.settings) {
     event.waitUntil(scheduler.saveSettings(data.settings));
   }
 });
 
 // Background sync handlers (best-effort)
-self.addEventListener('sync', (event: any) => {
-  if (event.tag === 'send-notification') {
-    event.waitUntil((async () => {
-      const db = await (scheduler as any).openDB();
+self.addEventListener('sync', (event: Event) => {
+  const syncEvent = event as SyncEvent;
+  if (syncEvent.tag === 'send-notification') {
+    syncEvent.waitUntil((async () => {
+      // Access the private openDB method through a wrapper
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('MyWineMemoryNotifications', 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => resolve(request.result);
+      });
       const tx = db.transaction(['notifications'], 'readonly');
-      const all = await tx.objectStore('notifications').getAll();
-      const now = Date.now();
-      for (const n of all) {
-        const when = new Date(n.scheduledTime).getTime();
-        if (when <= now) {
-          await scheduler.showNotification(n.title, n.body, n.type, n.url);
-          await scheduler.removeScheduled(n.id);
-        }
-      }
+      const store = tx.objectStore('notifications');
+      const allRequest = store.getAll();
+
+      await new Promise<void>((resolve) => {
+        allRequest.onsuccess = async () => {
+          const all = allRequest.result as ScheduledNotificationData[];
+          const now = Date.now();
+          for (const n of all) {
+            const when = new Date(n.scheduledTime).getTime();
+            if (when <= now) {
+              await scheduler.showNotification(n.title, n.body, n.type, n.url);
+              await scheduler.removeScheduled(n.id);
+            }
+          }
+          resolve();
+        };
+      });
     })());
   }
 });
 
 // Periodic sync for daily reminders (if supported)
-self.addEventListener('periodicsync', (event: any) => {
-  if (event.tag === 'daily-notifications') {
-    event.waitUntil((async () => {
+self.addEventListener('periodicsync', (event: Event) => {
+  const periodicEvent = event as PeriodicSyncEvent;
+  if (periodicEvent.tag === 'daily-notifications') {
+    periodicEvent.waitUntil((async () => {
       // Minimal daily notifications example; real logic may inspect settings
       const hour = new Date().getHours();
       if (hour === 19) {

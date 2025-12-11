@@ -5,6 +5,16 @@
 
 import { useState, useCallback } from 'react';
 
+export interface ErrorDetails {
+  code?: string;
+  context?: string;
+  originalMessage?: string;
+  field?: string;
+  isOffline?: boolean;
+  stack?: string;
+  [key: string]: unknown;
+}
+
 export interface AppError {
   id: string;
   type: 'network' | 'auth' | 'validation' | 'server' | 'unknown';
@@ -12,7 +22,15 @@ export interface AppError {
   userMessage: string;
   timestamp: number;
   retry?: () => Promise<void>;
-  details?: any;
+  details?: ErrorDetails;
+}
+
+interface FirebaseError extends Error {
+  code?: string;
+}
+
+interface ValidationError extends Error {
+  field?: string;
 }
 
 interface ErrorHandlerState {
@@ -69,7 +87,7 @@ export function useErrorHandler() {
   }, []);
 
   // Handle Firebase errors
-  const handleFirebaseError = useCallback((error: any, context: string = '') => {
+  const handleFirebaseError = useCallback((error: FirebaseError, context: string = '') => {
     let userMessage = 'エラーが発生しました。';
     let type: AppError['type'] = 'server';
 
@@ -136,25 +154,25 @@ export function useErrorHandler() {
   }, [addError]);
 
   // Handle network errors
-  const handleNetworkError = useCallback((error: any, retryFunction?: () => Promise<void>) => {
+  const handleNetworkError = useCallback((error: Error, retryFunction?: () => Promise<void>) => {
     const isOffline = !navigator.onLine;
-    
+
     return addError({
       type: 'network',
       message: `Network error: ${error.message}`,
-      userMessage: isOffline 
+      userMessage: isOffline
         ? 'オフラインです。接続を確認してください。'
         : 'ネットワークエラーが発生しました。',
       retry: retryFunction,
-      details: { 
+      details: {
         isOffline,
-        originalError: error.message 
+        originalError: error.message
       }
     });
   }, [addError]);
 
   // Handle unknown errors
-  const handleUnknownError = useCallback((error: any, context: string = '') => {
+  const handleUnknownError = useCallback((error: Error, context: string = '') => {
     return addError({
       type: 'unknown',
       message: `Unknown error${context ? ` in ${context}` : ''}: ${error.message}`,
@@ -168,10 +186,11 @@ export function useErrorHandler() {
   }, [addError]);
 
   // Smart error handler that detects error type
-  const handleError = useCallback((error: any, context: string = '', retryFunction?: () => Promise<void>) => {
+  const handleError = useCallback((error: Error | FirebaseError, context: string = '', retryFunction?: () => Promise<void>) => {
     // Firebase errors
-    if (error.code && (error.code.startsWith('auth/') || error.code.startsWith('firestore/'))) {
-      return handleFirebaseError(error, context);
+    const firebaseError = error as FirebaseError;
+    if (firebaseError.code && (firebaseError.code.startsWith('auth/') || firebaseError.code.startsWith('firestore/'))) {
+      return handleFirebaseError(firebaseError, context);
     }
 
     // Network errors
@@ -180,8 +199,9 @@ export function useErrorHandler() {
     }
 
     // Validation errors (custom)
+    const validationError = error as ValidationError;
     if (error.name === 'ValidationError') {
-      return handleValidationError(error.field || 'unknown', error.message);
+      return handleValidationError(validationError.field || 'unknown', error.message);
     }
 
     // Default to unknown error

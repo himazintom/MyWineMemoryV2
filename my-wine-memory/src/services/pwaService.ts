@@ -3,10 +3,18 @@
  * Handles PWA installation, service worker registration, and app-specific notifications
  */
 
+import type {
+  BeforeInstallPromptEvent,
+  ExtendedServiceWorkerRegistration,
+  NavigatorWithStandalone,
+  ExtendedWindow,
+  NotificationSettings
+} from '../types/browser';
+
 export class PWAService {
-  private deferredPrompt: any = null;
+  private deferredPrompt: BeforeInstallPromptEvent | null = null;
   private isInstalled = false;
-  private swRegistration: ServiceWorkerRegistration | null = null;
+  private swRegistration: ExtendedServiceWorkerRegistration | null = null;
 
   constructor() {
     this.checkIfInstalled();
@@ -46,7 +54,7 @@ export class PWAService {
     }
 
     // Check for iOS
-    if ((window.navigator as any).standalone) {
+    if ((window.navigator as NavigatorWithStandalone).standalone) {
       this.isInstalled = true;
       console.log('App is running as iOS standalone');
     }
@@ -54,11 +62,11 @@ export class PWAService {
 
   // Setup install prompt handler
   private setupInstallPrompt() {
-    window.addEventListener('beforeinstallprompt', (e) => {
+    window.addEventListener('beforeinstallprompt', (e: Event) => {
       // Prevent Chrome 67 and earlier from automatically showing the prompt
       e.preventDefault();
       // Stash the event so it can be triggered later
-      this.deferredPrompt = e;
+      this.deferredPrompt = e as BeforeInstallPromptEvent;
       console.log('Install prompt ready');
     });
 
@@ -100,22 +108,22 @@ export class PWAService {
 
   // Show install prompt
   async promptInstall(): Promise<boolean> {
-    if (!this.canInstall()) {
+    if (!this.canInstall() || !this.deferredPrompt) {
       console.log('App cannot be installed at this time');
       return false;
     }
 
     // Show the install prompt
-    this.deferredPrompt.prompt();
-    
+    await this.deferredPrompt.prompt();
+
     // Wait for the user to respond to the prompt
     const { outcome } = await this.deferredPrompt.userChoice;
-    
+
     console.log(`User response to install prompt: ${outcome}`);
-    
+
     // Clear the deferred prompt
     this.deferredPrompt = null;
-    
+
     return outcome === 'accepted';
   }
 
@@ -141,9 +149,9 @@ export class PWAService {
     }
 
     // If app is installed, we can also use Background Sync API
-    if (this.isInstalled && 'sync' in this.swRegistration) {
+    if (this.isInstalled && this.swRegistration?.sync) {
       try {
-        await (this.swRegistration as any).sync.register('send-notification');
+        await this.swRegistration.sync.register('send-notification');
         console.log('Background sync registered');
       } catch (error) {
         console.error('Background sync registration failed:', error);
@@ -158,7 +166,7 @@ export class PWAService {
     }
 
     // Check if periodic sync is supported
-    if (!('periodicSync' in this.swRegistration)) {
+    if (!this.swRegistration?.periodicSync) {
       console.warn('Periodic background sync not supported');
       return false;
     }
@@ -171,7 +179,7 @@ export class PWAService {
 
       if (status.state === 'granted') {
         // Register periodic sync
-        await (this.swRegistration as any).periodicSync.register('daily-notifications', {
+        await this.swRegistration.periodicSync.register('daily-notifications', {
           minInterval: 24 * 60 * 60 * 1000, // 24 hours
         });
         
@@ -188,7 +196,7 @@ export class PWAService {
   }
 
   // Update notification settings in service worker
-  async updateNotificationSettings(settings: any): Promise<void> {
+  async updateNotificationSettings(settings: NotificationSettings): Promise<void> {
     if (!navigator.serviceWorker.controller) {
       throw new Error('Service Worker not active');
     }
@@ -212,7 +220,7 @@ export class PWAService {
 
   // Check if running on iOS
   isIOS(): boolean {
-    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as ExtendedWindow).MSStream;
   }
 
   // Check if running in Safari

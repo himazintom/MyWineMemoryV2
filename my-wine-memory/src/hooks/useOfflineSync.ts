@@ -149,7 +149,7 @@ export function useOfflineSync(userId?: string) {
   const queueOfflineOperation = useCallback(async (
     operation: 'CREATE' | 'UPDATE' | 'DELETE',
     collection: 'tasting_records' | 'wines_master',
-    data: any
+    data: Record<string, unknown>
   ): Promise<void> => {
     await indexedDBService.addToSyncQueue({
       operation,

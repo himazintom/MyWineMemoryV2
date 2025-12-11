@@ -3,6 +3,8 @@
  * Placeholder for Sentry integration
  */
 
+import type { MockScope, ErrorContext } from '../types/browser';
+
 interface UserContext {
   id: string;
   email?: string;
@@ -10,14 +12,16 @@ interface UserContext {
   memberSince?: string;
 }
 
-interface ErrorContext {
-  component?: string;
-  action?: string;
-  wineId?: string;
-  userId?: string;
-  route?: string;
-  userAgent?: string;
-  timestamp?: number;
+interface QuizContext {
+  questionId: string;
+  difficulty: number;
+  userAnswer?: string;
+}
+
+interface RequestContext {
+  url: string;
+  method: string;
+  statusCode?: number;
 }
 
 class ErrorTrackingService {
@@ -71,9 +75,9 @@ class ErrorTrackingService {
     console.log('Context set (mock):', context);
   }
 
-  withScope(callback: (scope: any) => void) {
+  withScope(callback: (scope: MockScope) => void) {
     // Mock scope
-    const mockScope = {
+    const mockScope: MockScope = {
       setTag: () => {},
       setContext: () => {},
       setLevel: () => {}
@@ -91,19 +95,16 @@ class ErrorTrackingService {
 
   // Error boundary component (React) - placeholder
   // In a real implementation, this would be a React component
-  ErrorBoundary = null as any;
+  ErrorBoundary: React.ComponentType | null = null;
 
   // Quiz-specific error tracking
-  trackQuizError(error: Error, quizContext: {
-    questionId: string;
-    difficulty: number;
-    userAnswer?: string;
-  }) {
-    this.captureException(error, {
+  trackQuizError(error: Error, quizContext: QuizContext) {
+    const context: ErrorContext = {
       component: 'Quiz',
       action: 'answer_submission',
-      ...quizContext as any
-    });
+      ...quizContext
+    };
+    this.captureException(error, context);
   }
 
   // Wine record error tracking
@@ -118,16 +119,13 @@ class ErrorTrackingService {
   }
 
   // Network error tracking
-  trackNetworkError(error: Error, requestContext: {
-    url: string;
-    method: string;
-    statusCode?: number;
-  }) {
-    this.captureException(error, {
+  trackNetworkError(error: Error, requestContext: RequestContext) {
+    const context: ErrorContext = {
       component: 'Network',
       action: 'api_request',
-      ...requestContext as any
-    });
+      ...requestContext
+    };
+    this.captureException(error, context);
   }
 
   // Performance metrics
