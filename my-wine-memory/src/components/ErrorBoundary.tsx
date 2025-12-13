@@ -12,6 +12,8 @@ interface Props {
   children: ReactNode;
   fallback?: (error: Error, reset: () => void) => ReactNode;
   onError?: (error: Error, errorInfo: ErrorInfo) => void;
+  /** Callback to navigate to home - should be provided by parent component using useNavigate */
+  onNavigateHome?: () => void;
 }
 
 interface State {
@@ -83,7 +85,14 @@ export class ErrorBoundary extends Component<Props, State> {
               </button>
               <button
                 className="action-button secondary"
-                onClick={() => window.location.href = '/'}
+                onClick={() => {
+                  if (this.props.onNavigateHome) {
+                    this.props.onNavigateHome();
+                  } else {
+                    // Fallback for cases where navigation callback is not provided
+                    window.location.href = '/';
+                  }
+                }}
               >
                 ホームに戻る
               </button>
@@ -103,7 +112,8 @@ export class ErrorBoundary extends Component<Props, State> {
 export const ErrorFallback: React.FC<{
   error: Error;
   onReset: () => void;
-}> = ({ error, onReset }) => {
+  onNavigateHome?: () => void;
+}> = ({ error, onReset, onNavigateHome }) => {
   return (
     <div className="error-fallback">
       <div className="error-fallback-content">
@@ -116,7 +126,13 @@ export const ErrorFallback: React.FC<{
           </button>
           <button
             className="action-button secondary"
-            onClick={() => window.location.href = '/'}
+            onClick={() => {
+              if (onNavigateHome) {
+                onNavigateHome();
+              } else {
+                window.location.href = '/';
+              }
+            }}
           >
             ホームに戻る
           </button>

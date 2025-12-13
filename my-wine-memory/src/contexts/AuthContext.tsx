@@ -267,8 +267,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (user) {
         try {
-          // Wait longer to ensure token is fully available and propagated
-          await new Promise(resolve => setTimeout(resolve, 500));
+          // Ensure user token is available before making Firestore calls
+          // This replaces the arbitrary 500ms timeout with proper token verification
+          await user.getIdToken(/* forceRefresh */ false);
 
           console.log('[Auth] Loading user profile for:', user.uid);
           // Fetch user profile from Firestore

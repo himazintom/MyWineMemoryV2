@@ -83,22 +83,32 @@ const Records: React.FC = () => {
 
       <main className="records-content">
         {/* Search and Sort Controls */}
-        <div className="controls-section">
+        <div className="controls-section" role="search">
           <div className="search-bar">
+            <label htmlFor="wine-search" className="visually-hidden">
+              ワイン検索
+            </label>
             <input
+              id="wine-search"
               type="text"
               placeholder="ワイン名、生産者、産地で検索..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="search-input"
+              aria-label="ワイン名、生産者、産地で検索"
             />
           </div>
-          
+
           <div className="sort-options">
+            <label htmlFor="sort-select" className="visually-hidden">
+              並び替え
+            </label>
             <select
+              id="sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'lastUpdated' | 'registered' | 'name' | 'rating' | 'count')}
               className="sort-select"
+              aria-label="記録の並び替え"
             >
               <option value="lastUpdated">最終更新日順</option>
               <option value="registered">登録日順</option>
